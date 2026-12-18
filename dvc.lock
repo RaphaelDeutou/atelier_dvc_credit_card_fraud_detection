@@ -35,15 +35,15 @@ stages:
     params:
       params.yaml:
         train.class_weight: balanced
-        train.max_depth: 10
+        train.max_depth: 15
         train.model: random_forest
-        train.n_estimators: 200
+        train.n_estimators: 400
         train.random_state: 42
     outs:
     - path: models/model.pkl
       hash: md5
-      md5: 6734a5b095875a7639578f3113739015
-      size: 6289211
+      md5: 8371134dfd697bda6608d50837dac7dc
+      size: 16301643
   evaluate:
     cmd: python src/evaluate.py
     deps:
@@ -53,8 +53,8 @@ stages:
       size: 30137454
     - path: models/model.pkl
       hash: md5
-      md5: 6734a5b095875a7639578f3113739015
-      size: 6289211
+      md5: 8371134dfd697bda6608d50837dac7dc
+      size: 16301643
     - path: src/evaluate.py
       hash: md5
       md5: 9ec5df7c5886804a62095a1f2807c045
@@ -65,16 +65,16 @@ stages:
     outs:
     - path: metrics.json
       hash: md5
-      md5: 456d6d07821478fbb6cf012fbc51cae5
+      md5: 4e0d13c1957b311a066e7db5d0d08e96
       size: 133
     - path: reports/confusion_matrix.png
       hash: md5
-      md5: 524c5186243df1e4a8e831e9db9b8413
-      size: 22865
+      md5: 46199c9bee4426c9420094844d04b1a3
+      size: 22729
     - path: reports/pr_curve.png
       hash: md5
-      md5: 5836b41f750c7bc55a4b777364fef497
-      size: 28521
+      md5: 9dee38e81def9c1a10524d7817f8b7d8
+      size: 27961
   track:
     cmd: python src/track.py
     deps:
@@ -84,20 +84,20 @@ stages:
       size: 150828752
     - path: metrics.json
       hash: md5
-      md5: 456d6d07821478fbb6cf012fbc51cae5
+      md5: 4e0d13c1957b311a066e7db5d0d08e96
       size: 133
     - path: models/model.pkl
       hash: md5
-      md5: 6734a5b095875a7639578f3113739015
-      size: 6289211
+      md5: 8371134dfd697bda6608d50837dac7dc
+      size: 16301643
     - path: reports/confusion_matrix.png
       hash: md5
-      md5: 524c5186243df1e4a8e831e9db9b8413
-      size: 22865
+      md5: 46199c9bee4426c9420094844d04b1a3
+      size: 22729
     - path: reports/pr_curve.png
       hash: md5
-      md5: 5836b41f750c7bc55a4b777364fef497
-      size: 28521
+      md5: 9dee38e81def9c1a10524d7817f8b7d8
+      size: 27961
     - path: src/track.py
       hash: md5
       md5: 17e0fe51dfc3748391957046a4b8db27
@@ -109,12 +109,12 @@ stages:
         mlflow.experiment_name: credit-card-fraud
         train:
           model: random_forest
-          n_estimators: 200
-          max_depth: 10
+          n_estimators: 400
+          max_depth: 15
           class_weight: balanced
           random_state: 42
     outs:
     - path: mlflow_run.json
       hash: md5
-      md5: 53ebec823c494a8b0ca0d2b50cd75ca7
+      md5: 075f461232a704a2e1ece8272c589b4b
       size: 194
