@@ -43,6 +43,7 @@ ou de les envoyer en revue manuelle, tout en limitant les fausses alertes.
 ├── monitoring/        # Prometheus, Grafana, Alertmanager (jours 3 et 6)
 ├── docker/            # Dockerfile, docker-compose (jour 4)
 ├── params.yaml        # hyperparamètres et seuils
+├── FICHE_PROJET.md    # objectif, métrique, stratégie de déploiement, risques
 ├── dvc.yaml           # pipeline DVC
 └── requirements.txt   # dépendances épinglées
 ```
@@ -237,7 +238,7 @@ dvc push
 - La ROC AUC classe les modèles dans un autre ordre : elle est peu
   discriminante sur des classes aussi déséquilibrées, d'où le choix de la PR AUC.
 - Le run `rf-n400-d15` apparaît deux fois : une fois lors de l'expérience,
-  une fois sur le commit qui retient cette configuration (`3eaf8c4`).
+  une fois sur le commit qui retient cette configuration (`b8aaf2d`).
 
 ## 9. Model Registry
 
