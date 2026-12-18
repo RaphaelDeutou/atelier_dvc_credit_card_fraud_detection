@@ -56,13 +56,52 @@ pip install -r requirements.txt
 dvc version
 ```
 
-## 6. Reproduction du pipeline
+## 6. Versioning des données (DVC)
+
+Git versionne le code, la configuration et les pointeurs `.dvc` ; DVC stocke
+les fichiers lourds dans son cache et sur le remote.
+
+### Récupérer le dataset
+
+```bash
+# Option 1 : depuis le remote DVC (après un clone)
+dvc pull
+
+# Option 2 : depuis Kaggle (token API dans ~/.kaggle/kaggle.json)
+kaggle datasets download -d mlg-ulb/creditcardfraud -p data/raw --unzip
+```
+
+### Commandes utilisées pour la mise sous DVC
+
+```bash
+dvc init
+git add .dvc/ .dvcignore && git commit -m "chore: initialise DVC"
+
+mkdir -p C:/Users/user/dvc-storage
+dvc remote add -d local C:/Users/user/dvc-storage
+dvc remote list
+
+dvc add data/raw/creditcard.csv
+git add data/raw/creditcard.csv.dvc data/raw/.gitignore
+git commit -m "data: versionne le dataset Credit Card Fraud (mlg-ulb)"
+dvc push
+dvc status -c        # "Cache and remote 'local' are in sync."
+```
+
+Le remote est un dossier local, adapté à l'atelier : seul le poste qui le
+possède peut faire `dvc pull`. Pour un partage en équipe, le remplacer par un
+stockage partagé (S3, Google Drive, DagsHub…).
+
+## 7. Reproduction du pipeline
 
 _À compléter (étapes DVC et MLflow)._
 
-## 7. Journal de bord
+## 8. Journal de bord
 
 - Version de Python : 3.12
 - Version de DVC : 3.67.1
-- Remote DVC :
-- Hash DVC du dataset :
+- Version du client Kaggle : 2.2.5
+- Date de téléchargement du dataset : 2026-12-18
+- Lignes × colonnes du CSV : 284 807 × 31 (492 fraudes, 0,173 %), 1 081 doublons, aucune valeur manquante
+- Remote configuré : `local` → `C:/Users/user/dvc-storage` (par défaut)
+- Hash DVC du dataset : `e90efcb83d69faf99fcab8b0255024de` (150 828 752 octets)
