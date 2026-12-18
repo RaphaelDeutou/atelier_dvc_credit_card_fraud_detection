@@ -1,0 +1,7 @@
+{
+  "run_id": "d5ccc60739574e4bb237c03a7e6805ec",
+  "run_name": "rf-n200-d10",
+  "experiment_id": "1",
+  "model_uri": "runs:/d5ccc60739574e4bb237c03a7e6805ec/model",
+  "pr_auc": 0.7847
+}

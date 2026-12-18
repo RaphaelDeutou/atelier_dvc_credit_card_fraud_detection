@@ -75,3 +75,46 @@ stages:
       hash: md5
       md5: 5836b41f750c7bc55a4b777364fef497
       size: 28521
+  track:
+    cmd: python src/track.py
+    deps:
+    - path: data/raw/creditcard.csv
+      hash: md5
+      md5: e90efcb83d69faf99fcab8b0255024de
+      size: 150828752
+    - path: metrics.json
+      hash: md5
+      md5: 456d6d07821478fbb6cf012fbc51cae5
+      size: 133
+    - path: models/model.pkl
+      hash: md5
+      md5: 6734a5b095875a7639578f3113739015
+      size: 6289211
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: 524c5186243df1e4a8e831e9db9b8413
+      size: 22865
+    - path: reports/pr_curve.png
+      hash: md5
+      md5: 5836b41f750c7bc55a4b777364fef497
+      size: 28521
+    - path: src/track.py
+      hash: md5
+      md5: 17e0fe51dfc3748391957046a4b8db27
+      size: 4864
+    params:
+      params.yaml:
+        evaluate:
+          threshold: 0.5
+        mlflow.experiment_name: credit-card-fraud
+        train:
+          model: random_forest
+          n_estimators: 200
+          max_depth: 10
+          class_weight: balanced
+          random_state: 42
+    outs:
+    - path: mlflow_run.json
+      hash: md5
+      md5: 53ebec823c494a8b0ca0d2b50cd75ca7
+      size: 194
