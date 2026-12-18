@@ -92,9 +92,83 @@ Le remote est un dossier local, adapté à l'atelier : seul le poste qui le
 possède peut faire `dvc pull`. Pour un partage en équipe, le remplacer par un
 stockage partagé (S3, Google Drive, DagsHub…).
 
-## 7. Reproduction du pipeline
+## 7. Pipeline DVC
 
-_À compléter (étapes DVC et MLflow)._
+### Commande unique de reproduction
+
+```bash
+dvc pull      # récupère données et artefacts depuis le remote
+dvc repro     # rejoue uniquement les étapes dont une dépendance a changé
+dvc metrics show
+```
+
+### Étapes (`dvc.yaml`)
+
+```
+data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate
+```
+
+| Étape | Script | Dépendances | Paramètres | Sorties |
+|---|---|---|---|---|
+| prepare | `src/prepare.py` | `creditcard.csv` | `prepare.test_size`, `prepare.random_state` | `data/processed/` (train.csv, test.csv) |
+| train | `src/train.py` | `train.csv` | `train.model`, `n_estimators`, `max_depth`, `class_weight`, `random_state` | `models/model.pkl` |
+| evaluate | `src/evaluate.py` | `model.pkl`, `test.csv` | `evaluate.threshold` | `metrics.json` (métriques), `reports/*.png` (plots) |
+
+- **prepare** : supprime les 1 081 doublons exacts (sinon fuite train/test),
+  contrôle l'absence de valeurs manquantes, puis fait un split stratifié 80/20
+  (378 fraudes en train, 95 en test).
+- **train** : `StandardScaler` + `RandomForestClassifier` avec
+  `class_weight=balanced` pour compenser le déséquilibre. Une régression
+  logistique est disponible via `train.model: logistic_regression`.
+- **evaluate** : PR AUC (métrique principale), ROC AUC, recall, precision, F1,
+  accuracy ; matrice de confusion et courbe précision-rappel.
+
+Le modèle a d'abord été versionné avec `dvc add models/model.pkl`, puis retiré
+avec `dvc remove models/model.pkl.dvc` pour devenir la sortie de l'étape
+`train` : un artefact est suivi soit par `dvc add`, soit comme sortie d'étape,
+jamais les deux.
+
+### Démonstration de la reproductibilité
+
+| Action | Étapes rejouées | Étapes ignorées | PR AUC | Durée |
+|---|---|---|---|---|
+| Premier `dvc repro` | prepare, train, evaluate | aucune | 0,7847 | ~70 s |
+| `dvc repro` sans changement | aucune | toutes (« up to date ») | 0,7847 | < 5 s |
+| `train.n_estimators` 200 → 400 | train, evaluate | prepare | 0,7813 | ~60 s |
+| Retour à 200 | aucune (restaurées du run-cache) | toutes | 0,7847 | 6 s |
+
+`prepare` n'est pas rejouée car ni ses dépendances ni ses paramètres
+(`prepare.*`) n'ont changé : DVC compare les hash avec `dvc.lock`. Le retour à
+200 arbres est instantané car DVC retrouve ce résultat dans son run-cache.
+
+```bash
+dvc params diff     # train.n_estimators  200 -> 400
+dvc metrics diff    # pr_auc 0.7847 -> 0.7813 (-0.0034)
+```
+
+### Résultats de référence (n_estimators = 200, seuil 0,5)
+
+| PR AUC | ROC AUC | Recall | Precision | F1 | Accuracy |
+|---|---|---|---|---|---|
+| 0,7847 | 0,9785 | 0,7789 | 0,7789 | 0,7789 | 0,9993 |
+
+Sur 95 fraudes du jeu de test, 74 sont détectées et 21 transactions normales
+sont signalées à tort. L'accuracy à 99,93 % confirme qu'elle n'est pas
+informative ici.
+
+### Commandes DVC essentielles
+
+- `dvc init` : initialise DVC dans le dépôt Git (`.dvc/`, `.dvcignore`)
+- `dvc remote add -d` : ajoute un stockage distant, `-d` le rend par défaut
+- `dvc remote list` : liste les remotes configurés
+- `dvc add` : versionne un fichier ou dossier et crée le pointeur `.dvc`
+- `dvc remove` : retire un fichier `.dvc` ou une étape du suivi DVC
+- `dvc push` / `dvc pull` : envoie / récupère les fichiers du remote
+- `dvc status` : compare l'espace de travail à `dvc.lock` (`-c` : au remote)
+- `dvc repro` : exécute les étapes du pipeline dont une dépendance a changé
+- `dvc dag` : affiche le graphe des dépendances
+- `dvc metrics show` / `dvc metrics diff` : affiche / compare les métriques
+- `dvc params diff` : compare les paramètres entre deux commits
 
 ## 8. Journal de bord
 
@@ -105,3 +179,16 @@ _À compléter (étapes DVC et MLflow)._
 - Lignes × colonnes du CSV : 284 807 × 31 (492 fraudes, 0,173 %), 1 081 doublons, aucune valeur manquante
 - Remote configuré : `local` → `C:/Users/user/dvc-storage` (par défaut)
 - Hash DVC du dataset : `e90efcb83d69faf99fcab8b0255024de` (150 828 752 octets)
+- Modèle : sortie de l'étape `train`, hash `6734a5b095875a7639578f3113739015` (n_estimators = 200)
+- Commande unique de reproduction : `dvc repro`
+- Métrique principale : PR AUC (average precision)
+- Paramètre modifié pour la démonstration : `train.n_estimators` 200 → 400
+- Étapes rejouées : train, evaluate ; étape non rejouée : prepare
+
+## 9. Dépannage
+
+- **Accents illisibles dans la console Windows** (`supprim�s`) : la console
+  utilise cp1252. Solution : `set PYTHONIOENCODING=utf-8` (ou
+  `$env:PYTHONIOENCODING="utf-8"` sous PowerShell).
+- **Avertissements `CRLF will be replaced by LF`** : sans effet, liés à Git
+  sous Windows.
