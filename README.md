@@ -238,7 +238,7 @@ dvc push
 - La ROC AUC classe les modèles dans un autre ordre : elle est peu
   discriminante sur des classes aussi déséquilibrées, d'où le choix de la PR AUC.
 - Le run `rf-n400-d15` apparaît deux fois : une fois lors de l'expérience,
-  une fois sur le commit qui retient cette configuration (`b8aaf2d`).
+  une fois sur le commit qui retient cette configuration (`79f85cc`).
 
 ## 9. Model Registry
 
