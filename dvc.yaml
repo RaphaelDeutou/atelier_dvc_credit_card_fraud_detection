@@ -38,3 +38,20 @@ stages:
     plots:
       - reports/confusion_matrix.png
       - reports/pr_curve.png
+
+  track:
+    cmd: python src/track.py
+    deps:
+      - src/track.py
+      - models/model.pkl
+      - metrics.json
+      - reports/confusion_matrix.png
+      - reports/pr_curve.png
+      - data/raw/creditcard.csv
+    params:
+      - mlflow.experiment_name
+      - train
+      - evaluate
+    outs:
+      - mlflow_run.json:
+          cache: false
