@@ -36,7 +36,7 @@ ou de les envoyer en revue manuelle, tout en limitant les fausses alertes.
 .
 ├── data/raw/          # données brutes (suivies par DVC)
 ├── data/processed/    # train/test (sorties du pipeline DVC)
-├── src/               # code : prepare, train, evaluate, register
+├── src/               # code : prepare, train, evaluate, track, register
 ├── app/               # service FastAPI (jour 4)
 ├── models/            # artefacts modèles locaux (suivis par DVC)
 ├── reports/           # matrice de confusion, courbes
@@ -105,7 +105,7 @@ dvc metrics show
 ### Étapes (`dvc.yaml`)
 
 ```
-data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate ──> track (MLflow)
+data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate ──> track (MLflow) ──> register (Model Registry)
 ```
 
 | Étape | Script | Dépendances | Paramètres | Sorties |
@@ -114,6 +114,7 @@ data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate ─�
 | train | `src/train.py` | `train.csv` | `train.model`, `n_estimators`, `max_depth`, `class_weight`, `random_state` | `models/model.pkl` |
 | evaluate | `src/evaluate.py` | `model.pkl`, `test.csv` | `evaluate.threshold` | `metrics.json` (métriques), `reports/*.png` (plots) |
 | track | `src/track.py` | modèle, métriques, rapports, `creditcard.csv` | `train`, `evaluate`, `mlflow.experiment_name` | run MLflow + `mlflow_run.json` |
+| register | `src/register.py` | `mlflow_run.json` | `mlflow.registered_model_name`, `min_pr_auc`, `alias` | version du registre + `registered_model.json` |
 
 - **prepare** : supprime les 1 081 doublons exacts (sinon fuite train/test),
   contrôle l'absence de valeurs manquantes, puis fait un split stratifié 80/20
@@ -238,7 +239,69 @@ dvc push
 - Le run `rf-n400-d15` apparaît deux fois : une fois lors de l'expérience,
   une fois sur le commit qui retient cette configuration (`3eaf8c4`).
 
-## 9. Journal de bord
+## 9. Model Registry
+
+L'étape `register` enregistre le modèle du dernier run dans le registre
+MLflow, sous le nom `fraud-detector`.
+
+### Quality gate
+
+Le modèle n'est enregistré que si `pr_auc ≥ mlflow.min_pr_auc` (0,70 dans
+`params.yaml`). Le seuil est fixé sous la performance du modèle de référence
+(0,78 à 0,80) mais au-dessus d'un modèle inexploitable : la régression
+logistique (0,67, precision 0,06) est refusée.
+
+```bash
+python src/register.py --run-id 73fde87a4ceb417f952ab7a58533f6a0   # run logreg
+# QUALITY GATE KO : pr_auc 0.6719 < seuil 0.7 -> modèle non enregistré
+```
+
+### Version enregistrée
+
+| Version | Alias | Run source | PR AUC | Tags de lignage |
+|---|---|---|---|---|
+| 1 | `@staging` | `rf-n400-d15` (`f7224070…`) | 0,8035 | `git_commit`, `git_branch`, `dvc_data_hash`, `dvc_model_hash`, `model_type`, `pr_auc`, `quality_gate` |
+
+Le lien est complet dans les deux sens :
+
+- **registre → run → code et données** : la version pointe vers son run
+  (`source_run_id`) et porte les tags `git_commit` et `dvc_data_hash` ;
+- **commit → registre** : `registered_model.json`, versionné dans Git, indique
+  la version et l'alias produits par ce commit.
+
+### Charger le modèle par alias
+
+Le service de prédiction (jour 4) ne référence jamais un numéro de version,
+seulement l'alias :
+
+```python
+import mlflow
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+model = mlflow.sklearn.load_model("models:/fraud-detector@staging")
+proba = model.predict_proba(X)[:, 1]   # PR AUC rechargée : 0,8035 (identique)
+```
+
+### Cycle de vie des alias
+
+- `@staging` : posé automatiquement sur chaque nouvelle version qui passe le
+  quality gate (candidat au déploiement).
+- `@champion` : version servie en production, promue manuellement au moment du
+  déploiement (jour 4).
+- **Rollback** : réaffecter l'alias à la version précédente, sans redéployer
+  de code :
+
+```python
+from mlflow import MlflowClient
+MlflowClient().set_registered_model_alias("fraud-detector", "champion", "1")
+```
+
+> **Limite** : le tracking et le registre sont locaux (`mlflow.db`,
+> `mlartifacts/`, non versionnés). Un clone du dépôt retrouve le code, les
+> données (`dvc pull`) et les identifiants de run, mais pas l'historique MLflow.
+> Piste : un serveur MLflow partagé (`MLFLOW_TRACKING_URI`), par exemple dans
+> le `docker-compose` du jour 4.
+
+## 10. Journal de bord
 
 - Version de Python : 3.12
 - Version de DVC : 3.67.1
@@ -249,13 +312,14 @@ dvc push
 - Hash DVC du dataset : `e90efcb83d69faf99fcab8b0255024de` (150 828 752 octets)
 - Modèle retenu : sortie de l'étape `train`, hash `8371134dfd697bda6608d50837dac7dc` (rf-n400-d15)
 - Version de MLflow : 3.18.1, expérience `credit-card-fraud`, 4 runs actifs
-- Run MLflow retenu : voir `mlflow_run.json`
+- Run MLflow retenu : `rf-n400-d15` (`f7224070c0bc4644b3365c2db60fa905`)
+- Model Registry : `fraud-detector` v1, alias `@staging` (`models:/fraud-detector@staging`)
 - Commande unique de reproduction : `dvc repro`
 - Métrique principale : PR AUC (average precision)
 - Paramètre modifié pour la démonstration : `train.n_estimators` 200 → 400
 - Étapes rejouées : train, evaluate ; étape non rejouée : prepare
 
-## 10. Dépannage
+## 11. Dépannage
 
 - **Accents illisibles dans la console Windows** (`supprim�s`) : la console
   utilise cp1252. Solution : `set PYTHONIOENCODING=utf-8` (ou
