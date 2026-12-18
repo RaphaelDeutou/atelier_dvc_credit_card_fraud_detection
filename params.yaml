@@ -4,7 +4,7 @@ prepare:
   random_state: 42
 
 train:
-  model: logistic_regression        # random_forest | logistic_regression
+  model: random_forest        # random_forest | logistic_regression
   n_estimators: 400
   max_depth: 15
   class_weight: balanced      # compense le déséquilibre (0,17 % de fraudes)
