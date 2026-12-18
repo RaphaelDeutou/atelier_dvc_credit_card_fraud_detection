@@ -105,7 +105,7 @@ dvc metrics show
 ### Étapes (`dvc.yaml`)
 
 ```
-data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate
+data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate ──> track (MLflow)
 ```
 
 | Étape | Script | Dépendances | Paramètres | Sorties |
@@ -113,6 +113,7 @@ data/raw/creditcard.csv.dvc ──> prepare ──> train ──> evaluate
 | prepare | `src/prepare.py` | `creditcard.csv` | `prepare.test_size`, `prepare.random_state` | `data/processed/` (train.csv, test.csv) |
 | train | `src/train.py` | `train.csv` | `train.model`, `n_estimators`, `max_depth`, `class_weight`, `random_state` | `models/model.pkl` |
 | evaluate | `src/evaluate.py` | `model.pkl`, `test.csv` | `evaluate.threshold` | `metrics.json` (métriques), `reports/*.png` (plots) |
+| track | `src/track.py` | modèle, métriques, rapports, `creditcard.csv` | `train`, `evaluate`, `mlflow.experiment_name` | run MLflow + `mlflow_run.json` |
 
 - **prepare** : supprime les 1 081 doublons exacts (sinon fuite train/test),
   contrôle l'absence de valeurs manquantes, puis fait un split stratifié 80/20
@@ -146,7 +147,7 @@ dvc params diff     # train.n_estimators  200 -> 400
 dvc metrics diff    # pr_auc 0.7847 -> 0.7813 (-0.0034)
 ```
 
-### Résultats de référence (n_estimators = 200, seuil 0,5)
+### Résultats du premier run (n_estimators = 200, max_depth = 10, seuil 0,5)
 
 | PR AUC | ROC AUC | Recall | Precision | F1 | Accuracy |
 |---|---|---|---|---|---|
@@ -170,7 +171,74 @@ informative ici.
 - `dvc metrics show` / `dvc metrics diff` : affiche / compare les métriques
 - `dvc params diff` : compare les paramètres entre deux commits
 
-## 8. Journal de bord
+## 8. Tracking des expériences (MLflow)
+
+L'étape `track` du pipeline DVC crée un run MLflow à chaque `dvc repro` qui
+modifie le modèle ou les métriques.
+
+| Élément | Configuration |
+|---|---|
+| Backend | SQLite `mlflow.db` (nécessaire au Model Registry), surchargeable via `MLFLOW_TRACKING_URI` |
+| Artefacts | `mlartifacts/` (local, ignoré par Git) |
+| Expérience | `credit-card-fraud` |
+| Nommage des runs | `rf-n{n_estimators}-d{max_depth}` ou `logreg` |
+
+Chaque run contient :
+
+- **Paramètres** : tout `params.yaml` (`prepare.*`, `train.*`, `evaluate.*`,
+  `mlflow.*`) ;
+- **Lignage** (paramètres et tags) : `git_commit`, `git_branch`, `git_dirty`,
+  `dvc_data_hash` (hash du CSV brut), `dvc_model_hash` ;
+- **Métriques** : `pr_auc`, `roc_auc`, `recall`, `precision`, `f1`, `accuracy` ;
+- **Artefacts** : matrice de confusion, courbe PR, `metrics.json`,
+  `config/params.yaml` ;
+- **Dataset** : jeu de test loggé comme entrée (`creditcard-test`, contexte
+  `evaluation`) ;
+- **Modèle** : format MLflow sklearn, avec signature et exemple d'entrée.
+
+`mlflow_run.json`, versionné dans Git, garde l'identifiant du dernier run : il
+relie chaque commit au run MLflow qu'il a produit.
+
+### Lancer l'UI
+
+```bash
+mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+# puis http://localhost:5000 → mode « Model training » → expérience credit-card-fraud
+```
+
+### Protocole d'expérimentation
+
+Pour qu'un run soit relié au code exact qui l'a produit :
+
+```bash
+# 1. modifier params.yaml, puis commiter AVANT le run
+git commit -am "exp: random forest 400 arbres, profondeur 15"
+# 2. exécuter le pipeline (le run MLflow logge ce commit)
+dvc repro
+# 3. commiter le résultat
+git add dvc.lock metrics.json mlflow_run.json && git commit -m "run: ..."
+dvc push
+```
+
+### Runs comparés
+
+| Run | Modèle | PR AUC | ROC AUC | Recall | Precision | F1 | Décision |
+|---|---|---|---|---|---|---|---|
+| `rf-n400-d15` | RandomForest, 400 arbres, prof. 15 | **0,8035** | 0,9666 | 0,7368 | 0,9333 | 0,8235 | **retenu** |
+| `rf-n200-d10` | RandomForest, 200 arbres, prof. 10 | 0,7847 | 0,9785 | 0,7789 | 0,7789 | 0,7789 | |
+| `logreg` | Régression logistique | 0,6719 | 0,9657 | 0,8737 | 0,0564 | 0,1059 | rejeté (< 0,70) |
+
+- `rf-n400-d15` maximise la PR AUC : 70 fraudes détectées sur 95, avec très
+  peu de fausses alertes (precision 0,93).
+- La régression logistique pondérée détecte plus de fraudes (recall 0,87) mais
+  génère environ 17 fausses alertes pour une vraie fraude (precision 0,06),
+  ce qui est inexploitable pour une équipe de revue.
+- La ROC AUC classe les modèles dans un autre ordre : elle est peu
+  discriminante sur des classes aussi déséquilibrées, d'où le choix de la PR AUC.
+- Le run `rf-n400-d15` apparaît deux fois : une fois lors de l'expérience,
+  une fois sur le commit qui retient cette configuration (`3eaf8c4`).
+
+## 9. Journal de bord
 
 - Version de Python : 3.12
 - Version de DVC : 3.67.1
@@ -179,16 +247,29 @@ informative ici.
 - Lignes × colonnes du CSV : 284 807 × 31 (492 fraudes, 0,173 %), 1 081 doublons, aucune valeur manquante
 - Remote configuré : `local` → `C:/Users/user/dvc-storage` (par défaut)
 - Hash DVC du dataset : `e90efcb83d69faf99fcab8b0255024de` (150 828 752 octets)
-- Modèle : sortie de l'étape `train`, hash `6734a5b095875a7639578f3113739015` (n_estimators = 200)
+- Modèle retenu : sortie de l'étape `train`, hash `8371134dfd697bda6608d50837dac7dc` (rf-n400-d15)
+- Version de MLflow : 3.18.1, expérience `credit-card-fraud`, 4 runs actifs
+- Run MLflow retenu : voir `mlflow_run.json`
 - Commande unique de reproduction : `dvc repro`
 - Métrique principale : PR AUC (average precision)
 - Paramètre modifié pour la démonstration : `train.n_estimators` 200 → 400
 - Étapes rejouées : train, evaluate ; étape non rejouée : prepare
 
-## 9. Dépannage
+## 10. Dépannage
 
 - **Accents illisibles dans la console Windows** (`supprim�s`) : la console
   utilise cp1252. Solution : `set PYTHONIOENCODING=utf-8` (ou
   `$env:PYTHONIOENCODING="utf-8"` sous PowerShell).
 - **Avertissements `CRLF will be replaced by LF`** : sans effet, liés à Git
   sous Windows.
+- **`DVC file 'data/raw/creditcard.csv.dvc' cannot be a dependency`** :
+  une étape ne peut pas dépendre d'un fichier `.dvc`. Solution : déclarer le
+  fichier de données lui-même (`data/raw/creditcard.csv`), dont le hash est
+  identique.
+- **`The saved sklearn model references untrusted types ... sklearn.tree._tree.Tree`**
+  (MLflow 3.18, sérialisation skops) : MLflow refuse par défaut les types non
+  déclarés. Solution : `skops_trusted_types=["sklearn.tree._tree.Tree"]` dans
+  `mlflow.sklearn.log_model`, uniquement pour ce type et parce que le modèle
+  est produit par notre propre pipeline. Le run échoué a été supprimé de MLflow.
+- **L'UI MLflow affiche une page « Send your first trace »** : elle s'ouvre en
+  mode GenAI. Basculer sur « Model training » en haut à gauche.
