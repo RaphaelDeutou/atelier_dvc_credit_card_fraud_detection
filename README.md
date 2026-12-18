@@ -6,6 +6,10 @@ reproductible, traçable et déployable autour d'un modèle de détection de fra
 > L'objectif n'est pas le meilleur modèle, mais le meilleur pipeline autour
 > d'un modèle raisonnable.
 
+# Participants:
+  - **Raphael Deutou Toko**
+  - **Klein Tene**
+
 ## 1. Contexte et objectif métier
 
 Détecter les transactions frauduleuses par carte bancaire afin de les bloquer
