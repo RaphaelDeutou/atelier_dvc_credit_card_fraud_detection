@@ -63,10 +63,10 @@ alertes qui dégradent l'expérience client et saturent l'équipe de revue.
 
 | Brique | Responsable | Point de contact |
 |---|---|---|
-| Données et DVC | _à compléter_ | _à compléter_ |
-| MLflow (tracking, registre) | _à compléter_ | _à compléter_ |
-| Déploiement (FastAPI, Docker) | _à compléter_ | _à compléter_ |
-| Monitoring et alertes | _à compléter_ | _à compléter_ |
+| Données et DVC | _Klein Tene_ | _Klein Tene_ |
+| MLflow (tracking, registre) | _Raphael Deutou_ | _Raphael Deutou_ |
+| Déploiement (FastAPI, Docker) | _pas encore fait_ | _pas encore fait_ |
+| Monitoring et alertes | _pas encore fait_ | _pas encore fait_ |
 
 ## 6. Risques identifiés
 
