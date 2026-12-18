@@ -1,4 +1,4 @@
-# Fiche projet : [Nom du groupe]
+# Fiche projet : Credit Card Fraud Detection
 
 ## 1. Objectif métier
 
