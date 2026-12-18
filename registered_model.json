@@ -1,0 +1,10 @@
+{
+  "status": "registered",
+  "model_name": "fraud-detector",
+  "version": 1,
+  "alias": "staging",
+  "model_uri": "models:/fraud-detector@staging",
+  "run_id": "f7224070c0bc4644b3365c2db60fa905",
+  "run_name": "rf-n400-d15",
+  "pr_auc": 0.8035
+}

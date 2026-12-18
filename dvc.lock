@@ -118,3 +118,24 @@ stages:
       hash: md5
       md5: bff2913d6da244bde33cdbc557a9cc6c
       size: 194
+  register:
+    cmd: python src/register.py
+    deps:
+    - path: mlflow_run.json
+      hash: md5
+      md5: bff2913d6da244bde33cdbc557a9cc6c
+      size: 194
+    - path: src/register.py
+      hash: md5
+      md5: 4785f2dd537f1fc5b4cfbb546b33cca0
+      size: 3926
+    params:
+      params.yaml:
+        mlflow.alias: staging
+        mlflow.min_pr_auc: 0.7
+        mlflow.registered_model_name: fraud-detector
+    outs:
+    - path: registered_model.json
+      hash: md5
+      md5: 83f06efb217ea6bae3b37fde6360f48d
+      size: 257
