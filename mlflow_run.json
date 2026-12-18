@@ -1,7 +1,7 @@
 {
-  "run_id": "73fde87a4ceb417f952ab7a58533f6a0",
-  "run_name": "logreg",
+  "run_id": "f7224070c0bc4644b3365c2db60fa905",
+  "run_name": "rf-n400-d15",
   "experiment_id": "1",
-  "model_uri": "runs:/73fde87a4ceb417f952ab7a58533f6a0/model",
-  "pr_auc": 0.6719
+  "model_uri": "runs:/f7224070c0bc4644b3365c2db60fa905/model",
+  "pr_auc": 0.8035
 }
