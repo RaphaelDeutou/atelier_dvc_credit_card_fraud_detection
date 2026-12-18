@@ -55,3 +55,16 @@ stages:
     outs:
       - mlflow_run.json:
           cache: false
+
+  register:
+    cmd: python src/register.py
+    deps:
+      - src/register.py
+      - mlflow_run.json
+    params:
+      - mlflow.registered_model_name
+      - mlflow.min_pr_auc
+      - mlflow.alias
+    outs:
+      - registered_model.json:
+          cache: false

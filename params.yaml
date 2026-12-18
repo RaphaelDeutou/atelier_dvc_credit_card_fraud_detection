@@ -17,3 +17,4 @@ mlflow:
   experiment_name: credit-card-fraud
   registered_model_name: fraud-detector
   min_pr_auc: 0.70            # quality gate avant enregistrement dans le registre
+  alias: staging              # alias posé sur chaque nouvelle version validée
