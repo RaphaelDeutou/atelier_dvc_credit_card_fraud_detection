@@ -1,0 +1,77 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+    - path: data/raw/creditcard.csv
+      hash: md5
+      md5: e90efcb83d69faf99fcab8b0255024de
+      size: 150828752
+    - path: src/prepare.py
+      hash: md5
+      md5: bd7e211a80aea00ee3d117ce195f000a
+      size: 1686
+    params:
+      params.yaml:
+        prepare.random_state: 42
+        prepare.test_size: 0.2
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 8bacb283a6bba1040a84cc6dce56c508.dir
+      size: 150684585
+      nfiles: 2
+  train:
+    cmd: python src/train.py
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: d1992d3b21b6dfbcd45719cfeb1e4d7b
+      size: 120547131
+    - path: src/train.py
+      hash: md5
+      md5: 1dce591651b7f10c33b8418c646c8206
+      size: 2049
+    params:
+      params.yaml:
+        train.class_weight: balanced
+        train.max_depth: 10
+        train.model: random_forest
+        train.n_estimators: 200
+        train.random_state: 42
+    outs:
+    - path: models/model.pkl
+      hash: md5
+      md5: 6734a5b095875a7639578f3113739015
+      size: 6289211
+  evaluate:
+    cmd: python src/evaluate.py
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 36fd5fb19b0cfb3f0e862b366182cced
+      size: 30137454
+    - path: models/model.pkl
+      hash: md5
+      md5: 6734a5b095875a7639578f3113739015
+      size: 6289211
+    - path: src/evaluate.py
+      hash: md5
+      md5: 9ec5df7c5886804a62095a1f2807c045
+      size: 2320
+    params:
+      params.yaml:
+        evaluate.threshold: 0.5
+    outs:
+    - path: metrics.json
+      hash: md5
+      md5: 456d6d07821478fbb6cf012fbc51cae5
+      size: 133
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: 524c5186243df1e4a8e831e9db9b8413
+      size: 22865
+    - path: reports/pr_curve.png
+      hash: md5
+      md5: 5836b41f750c7bc55a4b777364fef497
+      size: 28521
