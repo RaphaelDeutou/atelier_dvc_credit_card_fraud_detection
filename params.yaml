@@ -1,0 +1,19 @@
+# Configuration unique du pipeline : chaque paramètre est déclaré dans dvc.yaml
+prepare:
+  test_size: 0.2
+  random_state: 42
+
+train:
+  model: random_forest        # random_forest | logistic_regression
+  n_estimators: 200
+  max_depth: 10
+  class_weight: balanced      # compense le déséquilibre (0,17 % de fraudes)
+  random_state: 42
+
+evaluate:
+  threshold: 0.5              # seuil de décision fraude / non-fraude
+
+mlflow:
+  experiment_name: credit-card-fraud
+  registered_model_name: fraud-detector
+  min_pr_auc: 0.70            # quality gate avant enregistrement dans le registre

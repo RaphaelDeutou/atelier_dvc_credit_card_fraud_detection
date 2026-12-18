@@ -1,0 +1,24 @@
+# Environnements Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# MLflow (tracking local)
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Secrets
+.env
+kaggle.json
+
+# Divers
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Les données et modèles sont suivis par DVC :
+# DVC génère lui-même les .gitignore dans data/raw, data/, models/, reports/
